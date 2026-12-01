@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# The checkpoint FiftyOne's download_model writes next to this source
+mistral-multimodal-embed-1b/
+
+# Model-card assets the tests download
+tests/.assets/
+
+# Internal working notes: never pushed
+PLAN.md
+AGENTS.md
+CLAUDE.md
+spikes/

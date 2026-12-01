@@ -1,0 +1,42 @@
+{
+    "name": "mistral-multimodal-embed",
+    "url": "https://github.com/harpreetsahota204/mistral_embed_voxel51",
+    "models": [
+        {
+            "base_name": "mistral-multimodal-embed-1b-torch",
+            "base_filename": "mistral-multimodal-embed-1b",
+            "author": "Mistral AI",
+            "version": null,
+            "url": null,
+            "source": "https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B",
+            "license": "Apache-2.0",
+            "description": "Mistral-Multimodal-Embed-1B embeds text, images and video clips into one 1024-d space for similarity search and visualization. Video windows are embedded as 16-frame clips. Requires a CUDA GPU.",
+            "size_bytes": 2480000000,
+            "manager": null,
+            "default_deployment_config_dict": null,
+            "requirements": {
+                "packages": [
+                    "torch",
+                    "torchvision",
+                    "transformers>=4.57",
+                    "opencv-python-headless"
+                ],
+                "cpu": {
+                    "support": false
+                },
+                "gpu": {
+                    "support": true
+                }
+            },
+            "tags": [
+                "embeddings",
+                "text-embeddings",
+                "video-embeddings",
+                "torch",
+                "transformers"
+            ],
+            "date_added": "2026-12-01 00:00:00",
+            "training_data": null
+        }
+    ]
+}
