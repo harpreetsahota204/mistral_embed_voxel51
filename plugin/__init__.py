@@ -21,7 +21,10 @@ from typing import Any
 import fiftyone.core.collections as foc
 import fiftyone.operators as foo
 import fiftyone.operators.types as types
-from fiftyone.multimodal.embeddings.compute import compute_embeddings
+from fiftyone.multimodal.embeddings.compute import (
+    compute_embeddings,
+    tracked_embeddings_root,
+)
 from fiftyone.multimodal.embeddings.config import (
     StreamRequest,
     list_dataset_streams,
@@ -57,6 +60,7 @@ def embed_windows(
     samples: foc.SampleCollection,
     brain_key: str,
     window_seconds: float = DEFAULT_WINDOW_SECONDS,
+    embeddings_dir: str | None = None,
     progress: bool | None = None,
 ) -> dict[str, Any]:
     """Embeds every camera stream's windows as clips, plots the set, and
@@ -71,6 +75,9 @@ def embed_windows(
         brain_key: the key of the set and its plot; the index is registered
             under ``brain_key + "_sim"``
         window_seconds (5.0): the length of each window, in seconds
+        embeddings_dir (None): the bucket directory the set is written
+            under, at ``<embeddings_dir>/embeddings/<brain_key>``; required
+            when the dataset has no projections directory
         progress (None): whether to report progress; True in a delegated run
 
     Returns:
@@ -98,9 +105,11 @@ def embed_windows(
         # One vector per window, from a clip of the window's frames, as
         # Qwen3-VL-Embedding's runs do
         window_method="video",
+        embeddings_dir=embeddings_dir,
         progress=progress,
     )
-    embeddings_dir = summary["embeddings_dir"]
+    # The set's own directory, below the one passed in
+    set_dir = summary["embeddings_dir"]
     dataset = samples._dataset
 
     # A set too small to reduce is still indexed below, as the built-in
@@ -109,7 +118,7 @@ def embed_windows(
     try:
         visualize_set(
             dataset,
-            source=embeddings_dir,
+            source=set_dir,
             brain_key=brain_key,
             method="umap",
             num_dims=2,
@@ -123,7 +132,7 @@ def embed_windows(
     register_similarity_index(
         dataset,
         brain_key + INDEX_SUFFIX,
-        embeddings_dir,
+        set_dir,
         model=MODEL_NAME,
     )
 
@@ -156,6 +165,23 @@ def key_error(dataset: Any, brain_key: str | None) -> str | None:
     for key in (brain_key, brain_key + INDEX_SUFFIX):
         if dataset.has_brain_run(key):
             return f"Brain key '{key}' already exists"
+
+    return None
+
+
+def dir_error(embeddings_dir: str | None) -> str | None:
+    """Why ``embeddings_dir`` cannot hold the set, or None.
+
+    Args:
+        embeddings_dir: the typed output directory, or None when unset
+
+    Returns:
+        an error message, or None
+    """
+    # A local path would be written on the GPU pod's disk, which is deleted
+    # when the job ends, so only bucket URIs are accepted
+    if embeddings_dir and "://" not in embeddings_dir:
+        return "Enter a bucket URI, such as gs://bucket/path"
 
     return None
 
@@ -217,6 +243,26 @@ class ComputeMistralWindowEmbeddings(foo.Operator):
             description="Each window of this length becomes one vector",
         )
 
+        # Datasets with a projections directory write the set beside it;
+        # the rest need a directory, or compute_embeddings refuses to run
+        if tracked_embeddings_root(ctx.dataset) is None:
+            prop = inputs.str(
+                "embeddings_dir",
+                required=True,
+                label="Output directory",
+                description=(
+                    "This dataset has no projections directory, so the "
+                    "embeddings need a bucket directory the GPU job can "
+                    "write to. The set lands under "
+                    "<directory>/embeddings/<brain key>"
+                ),
+                view=types.View(placeholder="e.g. gs://bucket/path"),
+            )
+            error = dir_error(ctx.params.get("embeddings_dir"))
+            if error:
+                prop.invalid = True
+                prop.error_message = error
+
         return types.Property(
             inputs,
             view=types.View(label="Compute Mistral window embeddings"),
@@ -224,7 +270,8 @@ class ComputeMistralWindowEmbeddings(foo.Operator):
 
     def execute(self, ctx) -> dict[str, Any]:
         brain_key = ctx.params["brain_key"]
-        error = key_error(ctx.dataset, brain_key)
+        embeddings_dir = (ctx.params.get("embeddings_dir") or "").strip()
+        error = key_error(ctx.dataset, brain_key) or dir_error(embeddings_dir)
         if error:
             raise ValueError(error)
 
@@ -234,6 +281,7 @@ class ComputeMistralWindowEmbeddings(foo.Operator):
             window_seconds=ctx.params.get(
                 "window_seconds", DEFAULT_WINDOW_SECONDS
             ),
+            embeddings_dir=embeddings_dir.rstrip("/") or None,
             progress=True if ctx.delegated else None,
         )
 

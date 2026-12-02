@@ -85,6 +85,8 @@ def test_embeds_camera_windows_as_clips(calls):
     assert kwargs["window_seconds"] == 5.0
     assert kwargs["embeddings_key"] == "mistral"
     assert kwargs["progress"] is True
+    # No directory given: compute_embeddings uses the projections directory
+    assert kwargs["embeddings_dir"] is None
     # Cameras only: no scalar streams, nothing ineligible
     assert sorted(kwargs["streams"]) == ["front_camera", "wrist_image"]
 
@@ -99,6 +101,22 @@ def test_embeds_camera_windows_as_clips(calls):
     assert result["plotted"] is True
     assert result["index_key"] == "mistral_sim"
     assert result["episodes_done"] == 3
+
+
+def test_passes_the_output_directory_through(calls):
+    samples = SimpleNamespace(_dataset=_FakeDataset())
+    plugin.embed_windows(samples, "mistral", embeddings_dir="gs://b/sets")
+
+    assert calls["compute"][1]["embeddings_dir"] == "gs://b/sets"
+
+
+def test_dir_error():
+    assert plugin.dir_error(None) is None
+    assert plugin.dir_error("") is None
+    assert plugin.dir_error("gs://bucket/path") is None
+    # Local paths would be lost with the GPU pod
+    assert "bucket URI" in plugin.dir_error("/tmp/sets")
+    assert "bucket URI" in plugin.dir_error("sets")
 
 
 def test_indexes_even_when_too_few_points_to_plot(calls, monkeypatch):

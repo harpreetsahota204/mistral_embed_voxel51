@@ -58,6 +58,10 @@ operation on a GPU orchestrator. It runs three steps:
 2. plots them under your brain key
 3. registers `<brain key>_sim` for similarity search
 
+If the dataset has no projections directory, the form also asks for an
+**Output directory**: a bucket URI the GPU job can write to, such as
+`gs://bucket/path`. The set lands at `<directory>/embeddings/<brain key>`.
+
 To search windows with text, add your queries through the built-in
 **Preseed text embeddings** operator.
 

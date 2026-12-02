@@ -3,7 +3,7 @@ description: >-
   Embeds video, LeRobot and multimodal (MCAP) camera streams with
   Mistral-Multimodal-Embed-1B, one vector per time window, then plots the
   windows and registers a similarity index for image and text search.
-version: 0.1.0
+version: 0.1.1
 fiftyone:
   version: "*"
 license: Apache-2.0
