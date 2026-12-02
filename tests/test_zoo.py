@@ -2,8 +2,9 @@
 
 The parity tests compare against the similarities published on the model
 card, so a pass means the vectors are right, not merely shaped right. Every
-test needs a CUDA GPU and the model checkpoint (about 2.5 GB, read from the
-Hugging Face cache at the pinned revision).
+test needs a CUDA GPU and the model checkpoint (about 2.5 GB, downloaded once
+into ``tests/.assets`` at the pinned revision by the source's own
+``download_model``).
 
 Run from the repo root::
 
@@ -11,6 +12,7 @@ Run from the repo root::
 """
 
 import importlib
+import json
 import os
 import shutil
 import sys
@@ -226,6 +228,16 @@ def test_refuses_non_cuda_device():
     config = zoo.MistralEmbedModelConfig({"device": "cpu"})
     with pytest.raises(RuntimeError, match="CUDA"):
         zoo.MistralEmbedModel(config)
+
+
+def test_manifest_leaves_the_gpu_check_to_the_model():
+    """No ``cpu.support: false``: eta enforces it with ``lspci``, which the
+    Enterprise images lack, so it refused to load on an A100 pod. The model
+    itself refuses a non-CUDA device (see test_refuses_non_cuda_device)."""
+    with open(os.path.join(REPO_DIR, "manifest.json")) as f:
+        (entry,) = json.load(f)["models"]
+
+    assert "cpu" not in entry["requirements"]
 
 
 def test_evenly_spaced():

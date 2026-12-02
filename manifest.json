@@ -21,9 +21,6 @@
                     "transformers>=4.57",
                     "opencv-python-headless"
                 ],
-                "cpu": {
-                    "support": false
-                },
                 "gpu": {
                     "support": true
                 }
